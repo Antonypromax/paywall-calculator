@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Paywall Calculator</title>
+
+  <!-- PWA & iOS Meta Tags -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Calculator">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#0f172a">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --calc-bg: rgba(30, 41, 59, 0.85);
+      --calc-border: rgba(255, 255, 255, 0.1);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --btn-num-bg: rgba(51, 65, 85, 0.8);
+      --btn-num-hover: #475569;
+      --btn-op-bg: #3b82f6;
+      --btn-op-hover: #2563eb;
+      --btn-func-bg: #475569;
+      --btn-func-hover: #64748b;
+      --btn-eq-bg: linear-gradient(135deg, #10b981, #059669);
+      --btn-eq-hover: #047857;
+      --accent-gold: #f59e0b;
+      --danger: #ef4444;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: -webkit-fill-available;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 20%, #1e293b 0%, #0f172a 100%);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: var(--text-main);
+      padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      overflow-x: hidden;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 380px;
+      position: relative;
+    }
+
+    /* Calculator Shell */
+    .calculator {
+      background: var(--calc-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 28px;
+      border: 1px solid var(--calc-border);
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.6), 
+                  0 0 30px rgba(59, 130, 246, 0.15);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Screen Display */
+    .display {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 20px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: space-between;
+      min-height: 120px;
+      overflow: hidden;
+    }
+
+    .expression-history {
+      width: 100%;
+      font-size: 1.15rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      min-height: 28px;
+      word-break: break-all;
+      text-align: right;
+      letter-spacing: 0.5px;
+      font-family: 'JetBrains Mono', monospace;
+      transition: color 0.2s;
+    }
+
+    .result-view {
+      width: 100%;
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: var(--text-main);
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1.1;
+      transition: all 0.2s ease;
+    }
+
+    .result-view.locked {
+      color: #94a3b8;
+      font-size: 1.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    .result-view.error {
+      color: var(--danger);
+      font-size: 1.8rem;
+    }
+
+    /* Keypad */
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .btn {
+      aspect-ratio: 1;
+      border: none;
+      border-radius: 18px;
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: var(--text-main);
+      background: var(--btn-num-bg);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+    }
+
+    .btn:hover {
+      background: var(--btn-num-hover);
+    }
+
+    .btn:active {
+      transform: scale(0.94);
+    }
+
+    .btn.op {
+      background: var(--btn-op-bg);
+      font-size: 1.5rem;
+    }
+
+    .btn.op:hover {
+      background: var(--btn-op-hover);
+    }
+
+    .btn.func {
+      background: var(--btn-func-bg);
+      color: #e2e8f0;
+      font-size: 1.25rem;
+    }
+
+    .btn.func:hover {
+      background: var(--btn-func-hover);
+    }
+
+    .btn.equals {
+      background: var(--btn-eq-bg);
+      font-size: 1.6rem;
+      grid-row: span 2;
+      aspect-ratio: auto;
+      height: 100%;
+    }
+
+    .btn.equals:hover {
+      filter: brightness(1.1);
+    }
+
+    .btn.zero {
+      grid-column: span 2;
+      aspect-ratio: auto;
+      height: 100%;
+      justify-content: flex-start;
+      padding-left: 28px;
+    }
+
+    /* Modal Overlays */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 24px;
+      width: 100%;
+      max-width: 400px;
+      padding: 24px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+      position: relative;
+      transform: scale(0.92) translateY(20px);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .modal-overlay.active .modal-card {
+      transform: scale(1) translateY(0);
+    }
+
+    /* Close Button (X) */
+    .btn-close-x {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .btn-close-x:hover {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      transform: scale(1.08);
+    }
+
+    /* Payment Modal Content */
+    .pay-header {
+      text-align: center;
+      margin-bottom: 20px;
+      padding-top: 4px;
+    }
+
+    .pay-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .pay-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .pay-subtitle {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .pay-price-tag {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px dashed rgba(16, 185, 129, 0.4);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .pay-price-label {
+      font-size: 0.88rem;
+      color: #94a3b8;
+    }
+
+    .pay-price-val {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #34d399;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Form Fields */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .form-input {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      padding: 11px 14px;
+      color: #fff;
+      font-size: 0.95rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .form-input:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .btn-pay {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s;
+      box-shadow: 0 10px 20px -5px rgba(37, 99, 235, 0.4);
+    }
+
+    .btn-pay:hover {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      transform: translateY(-1px);
+    }
+
+    .btn-pay:active {
+      transform: translateY(1px);
+    }
+
+    /* Processing & Success Stages */
+    .pay-stage-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 30px 10px;
+      text-align: center;
+    }
+
+    .spinner {
+      width: 60px;
+      height: 60px;
+      border: 5px solid rgba(59, 130, 246, 0.2);
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin 0.9s cubic-bezier(0.5, 0.1, 0.4, 0.9) infinite;
+      margin-bottom: 20px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .check-icon-circle {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      background: rgba(16, 185, 129, 0.15);
+      border: 2px solid var(--success);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
+      animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.3); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .check-icon-circle svg {
+      width: 38px;
+      height: 38px;
+      color: var(--success);
+      stroke-width: 2.5;
+    }
+
+    .stage-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .stage-desc {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    /* VIP Result Modal */
+    .vip-card {
+      background: radial-gradient(circle at 50% 0%, #2d1f47 0%, #1e1b2e 100%);
+      border: 2px solid #fbbf24;
+      box-shadow: 0 0 40px rgba(245, 158, 11, 0.3), 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+      text-align: center;
+      padding: 36px 24px 28px;
+    }
+
+    .vip-crown {
+      font-size: 3.2rem;
+      margin-bottom: 10px;
+      animation: bounceCrown 2s infinite ease-in-out;
+      display: inline-block;
+    }
+
+    @keyframes bounceCrown {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .vip-tag {
+      font-size: 0.9rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #fbbf24;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .vip-subtitle {
+      font-size: 0.95rem;
+      color: #cbd5e1;
+      margin-bottom: 24px;
+    }
+
+    .vip-result-box {
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      border-radius: 20px;
+      padding: 24px 16px;
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+
+    .vip-result-number {
+      font-size: 4.2rem;
+      font-weight: 900;
+      font-family: 'JetBrains Mono', monospace;
+      color: #fff;
+      text-shadow: 0 0 25px rgba(251, 191, 36, 0.6);
+      word-break: break-all;
+      line-height: 1.1;
+      animation: glowPulse 2s infinite alternate;
+    }
+
+    @keyframes glowPulse {
+      from { text-shadow: 0 0 15px rgba(251, 191, 36, 0.4); }
+      to { text-shadow: 0 0 35px rgba(251, 191, 36, 0.8), 0 0 10px #fff; }
+    }
+
+    .btn-vip-close {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0f172a;
+      border: none;
+      border-radius: 14px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 10px 20px -5px rgba(245, 158, 11, 0.4);
+      transition: all 0.2s;
+    }
+
+    .btn-vip-close:hover {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      transform: translateY(-2px);
+    }
+
+    .footer-note {
+      text-align: center;
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <div class="calculator">
+      <!-- Calculator Display -->
+      <div class="display">
+        <div class="expression-history" id="expressionHistory"></div>
+        <div class="result-view" id="resultView">0</div>
+      </div>
+
+      <!-- Keypad -->
+      <div class="keypad">
+        <button class="btn func" data-action="clear">C</button>
+        <button class="btn func" data-action="backspace">⌫</button>
+        <button class="btn func" data-action="percent">%</button>
+        <button class="btn op" data-action="operator" data-val="/">÷</button>
+
+        <button class="btn" data-action="num" data-val="7">7</button>
+        <button class="btn" data-action="num" data-val="8">8</button>
+        <button class="btn" data-action="num" data-val="9">9</button>
+        <button class="btn op" data-action="operator" data-val="*">×</button>
+
+        <button class="btn" data-action="num" data-val="4">4</button>
+        <button class="btn" data-action="num" data-val="5">5</button>
+        <button class="btn" data-action="num" data-val="6">6</button>
+        <button class="btn op" data-action="operator" data-val="-">−</button>
+
+        <button class="btn" data-action="num" data-val="1">1</button>
+        <button class="btn" data-action="num" data-val="2">2</button>
+        <button class="btn" data-action="num" data-val="3">3</button>
+        <button class="btn op" data-action="operator" data-val="+">+</button>
+
+        <button class="btn zero" data-action="num" data-val="0">0</button>
+        <button class="btn" data-action="dot">.</button>
+        <button class="btn equals" data-action="calculate">=</button>
+      </div>
+    </div>
+    <div class="footer-note">⚡ Калькулятор нового покоління з розширеним доступом</div>
+  </div>
+
+  <!-- 1. Payment Modal -->
+  <div class="modal-overlay" id="paymentModal">
+    <div class="modal-card">
+      <button class="btn-close-x" id="btnClosePayment" title="Закрити">✕</button>
+
+      <!-- Step A: Form view -->
+      <div id="payFormStep">
+        <div class="pay-header">
+          <div class="pay-badge">🔒 Обмежений доступ</div>
+          <h2 class="pay-title">Розблокувати результат</h2>
+          <p class="pay-subtitle">Щоб дізнатися точну математичну відповідь, підтвердіть оплату</p>
+        </div>
+
+        <div class="pay-price-tag">
+          <span class="pay-price-label">Пакет «Точний результат»</span>
+          <span class="pay-price-val">₴49.99</span>
+        </div>
+
+        <form id="paymentForm" onsubmit="event.preventDefault();">
+          <div class="form-group">
+            <label>Номер картки</label>
+            <input type="text" class="form-input" id="cardNum" placeholder="4141 •••• •••• 4242" value="4441 5566 7788 9900" maxlength="19">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Термін дії</label>
+              <input type="text" class="form-input" id="cardExp" placeholder="ММ/РР" value="12/28" maxlength="5">
+            </div>
+            <div class="form-group">
+              <label>CVV</label>
+              <input type="password" class="form-input" id="cardCvv" placeholder="•••" value="888" maxlength="3">
+            </div>
+          </div>
+
+          <button type="button" class="btn-pay" id="btnSubmitPayment">
+            <span>Оплатити ₴49.99</span>
+            <span>→</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Step B: Processing animation -->
+      <div id="payProcessingStep" class="pay-stage-content" style="display: none;">
+        <div class="spinner"></div>
+        <div class="stage-title">Обробка транзакції...</div>
+        <p class="stage-desc">Захищене з'єднання з банківським шлюзом</p>
+      </div>
+
+      <!-- Step C: Success animation -->
+      <div id="paySuccessStep" class="pay-stage-content" style="display: none;">
+        <div class="check-icon-circle">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <div class="stage-title">Оплата успішна!</div>
+        <p class="stage-desc">Ваш результат успішно розблоковано</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. VIP Result Modal (Only shown after paid success) -->
+  <div class="modal-overlay" id="vipResultModal">
+    <div class="modal-card vip-card">
+      <div class="vip-crown">👑</div>
+      <div class="vip-tag">Преміум результат</div>
+      <div class="vip-subtitle">Ексклюзивний доступ для шановного клієнта:</div>
+
+      <div class="vip-result-box">
+        <div class="vip-result-number" id="vipResultNumber">0</div>
+      </div>
+
+      <button class="btn-vip-close" id="btnCloseVip">Дякую, забрати результат</button>
+    </div>
+  </div>
+
+  <script>
+    // App State
+    let expression = '';
+    let pendingResult = null;
+    let isEvaluated = false;
+
+    // Elements
+    const expressionHistoryEl = document.getElementById('expressionHistory');
+    const resultViewEl = document.getElementById('resultView');
+    const paymentModal = document.getElementById('paymentModal');
+    const btnClosePayment = document.getElementById('btnClosePayment');
+    const btnSubmitPayment = document.getElementById('btnSubmitPayment');
+    const payFormStep = document.getElementById('payFormStep');
+    const payProcessingStep = document.getElementById('payProcessingStep');
+    const paySuccessStep = document.getElementById('paySuccessStep');
+    const vipResultModal = document.getElementById('vipResultModal');
+    const vipResultNumber = document.getElementById('vipResultNumber');
+    const btnCloseVip = document.getElementById('btnCloseVip');
+
+    // Format display expression with pretty operators
+    function formatExpression(expr) {
+      return expr
+        .replace(/\*/g, ' × ')
+        .replace(/\//g, ' ÷ ')
+        .replace(/\+/g, ' + ')
+        .replace(/-/g, ' − ');
+    }
+
+    function updateDisplay() {
+      expressionHistoryEl.textContent = formatExpression(expression);
+      if (!isEvaluated && !pendingResult) {
+        resultViewEl.textContent = expression ? '' : '0';
+        resultViewEl.classList.remove('locked', 'error');
+      }
+    }
+
+    // Reset everything with "C"
+    function resetCalculator() {
+      expression = '';
+      pendingResult = null;
+      isEvaluated = false;
+      expressionHistoryEl.textContent = '';
+      resultViewEl.textContent = '0';
+      resultViewEl.classList.remove('locked', 'error');
+    }
+
+    // Safe mathematical evaluation (Pure JS parser, CSP compliant)
+    function evaluateExpression(str) {
+      if (!str) return null;
+      let s = str.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').trim();
+      if (!s) return null;
+
+      const tokens = [];
+      let numBuf = '';
+
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if ((ch >= '0' && ch <= '9') || ch === '.') {
+          numBuf += ch;
+        } else if ('+-*/%'.includes(ch)) {
+          if (numBuf) {
+            tokens.push(parseFloat(numBuf));
+            numBuf = '';
+          } else if (ch === '-' && (tokens.length === 0 || typeof tokens[tokens.length - 1] === 'string')) {
+            numBuf = '-';
+            continue;
+          }
+          tokens.push(ch);
+        } else if (ch !== ' ') {
+          throw new Error('Bad character');
+        }
+      }
+      if (numBuf) {
+        tokens.push(parseFloat(numBuf));
+      }
+
+      if (tokens.length === 0) return null;
+
+      // Handle %
+      for (let i = 0; i < tokens.length; i++) {
+        if (tokens[i] === '%') {
+          if (i > 0 && typeof tokens[i - 1] === 'number') {
+            tokens[i - 1] = tokens[i - 1] / 100;
+            tokens.splice(i, 1);
+            i--;
+          } else {
+            throw new Error('Bad %');
+          }
+        }
+      }
+
+      // Multiplication and Division
+      for (let i = 0; i < tokens.length; i++) {
+        if (tokens[i] === '*' || tokens[i] === '/') {
+          const op = tokens[i];
+          const prev = tokens[i - 1];
+          const next = tokens[i + 1];
+          if (typeof prev !== 'number' || typeof next !== 'number' || isNaN(prev) || isNaN(next)) {
+            throw new Error('Syntax error');
+          }
+          if (op === '/' && next === 0) return 'Ділення на 0';
+          const res = op === '*' ? prev * next : prev / next;
+          tokens.splice(i - 1, 3, res);
+          i--;
+        }
+      }
+
+      // Addition and Subtraction
+      for (let i = 0; i < tokens.length; i++) {
+        if (tokens[i] === '+' || tokens[i] === '-') {
+          const op = tokens[i];
+          const prev = tokens[i - 1];
+          const next = tokens[i + 1];
+          if (typeof prev !== 'number' || typeof next !== 'number' || isNaN(prev) || isNaN(next)) {
+            throw new Error('Syntax error');
+          }
+          const res = op === '+' ? prev + next : prev - next;
+          tokens.splice(i - 1, 3, res);
+          i--;
+        }
+      }
+
+      if (tokens.length !== 1 || typeof tokens[0] !== 'number' || isNaN(tokens[0])) {
+        throw new Error('Invalid calculation');
+      }
+
+      const val = tokens[0];
+      if (!isFinite(val)) return 'Ділення на 0';
+      return Number.isInteger(val) ? val.toString() : parseFloat(val.toFixed(8)).toString();
+    }
+
+    // Show error state on calculator
+    function showError() {
+      resultViewEl.textContent = 'Помилка';
+      resultViewEl.classList.add('error');
+      resultViewEl.classList.remove('locked');
+      pendingResult = null;
+      isEvaluated = false;
+    }
+
+    // Reset payment modal views to form
+    function resetPaymentModalViews() {
+      payFormStep.style.display = 'block';
+      payProcessingStep.style.display = 'none';
+      paySuccessStep.style.display = 'none';
+      btnClosePayment.style.display = 'flex';
+    }
+
+    // Open Payment Modal
+    function openPaymentModal() {
+      resetPaymentModalViews();
+      paymentModal.classList.add('active');
+    }
+
+    // Close Payment Modal
+    function closePaymentModal() {
+      paymentModal.classList.remove('active');
+    }
+
+    // Trigger calculation logic when "=" pressed
+    function onCalculatePress() {
+      if (!expression) return;
+
+      try {
+        const res = evaluateExpression(expression);
+        if (res === null || res === 'Ділення на 0') {
+          showError();
+          return;
+        }
+
+        pendingResult = res;
+
+        // Requirement 1: Result is hidden, locked view shown, payment modal opens
+        resultViewEl.innerHTML = '🔒 Приховано';
+        resultViewEl.classList.add('locked');
+        resultViewEl.classList.remove('error');
+
+        openPaymentModal();
+      } catch (e) {
+        showError();
+      }
+    }
+
+    // Requirement 2: The "x" closes modal and IMMEDIATELY displays answer on calculator screen
+    btnClosePayment.addEventListener('click', () => {
+      closePaymentModal();
+      if (pendingResult !== null) {
+        resultViewEl.textContent = pendingResult;
+        resultViewEl.classList.remove('locked', 'error');
+        isEvaluated = true;
+      }
+    });
+
+    // Requirement 3 & 4: Payment processing & VIP result
+    btnSubmitPayment.addEventListener('click', () => {
+      // Hide close button during payment processing to simulate real gateway
+      btnClosePayment.style.display = 'none';
+      payFormStep.style.display = 'none';
+      payProcessingStep.style.display = 'flex';
+
+      // Processing animation for 1.6s
+      setTimeout(() => {
+        payProcessingStep.style.display = 'none';
+        paySuccessStep.style.display = 'flex';
+
+        // Success animation for 1.2s, then show results
+        setTimeout(() => {
+          closePaymentModal();
+
+          // Result appears on calculator screen
+          resultViewEl.textContent = pendingResult;
+          resultViewEl.classList.remove('locked', 'error');
+          isEvaluated = true;
+
+          // Open VIP result modal with huge font!
+          vipResultNumber.textContent = pendingResult;
+          vipResultModal.classList.add('active');
+        }, 1200);
+      }, 1600);
+    });
+
+    // Close VIP Modal
+    btnCloseVip.addEventListener('click', () => {
+      vipResultModal.classList.remove('active');
+    });
+
+    // Keypad input handling
+    document.querySelectorAll('.btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.action;
+        const val = btn.dataset.val;
+
+        if (action === 'clear') {
+          resetCalculator();
+          return;
+        }
+
+        if (action === 'calculate') {
+          onCalculatePress();
+          return;
+        }
+
+        // If previously calculated and user enters a new number, start fresh
+        if (isEvaluated && (action === 'num' || action === 'dot')) {
+          expression = '';
+          isEvaluated = false;
+        } else if (isEvaluated && action === 'operator') {
+          // If continuing with an operator from previous result
+          expression = pendingResult || '0';
+          isEvaluated = false;
+        }
+
+        if (action === 'num') {
+          expression += val;
+          updateDisplay();
+        } else if (action === 'operator') {
+          if (!expression && val === '-') {
+            expression = '-';
+          } else if (expression) {
+            const lastChar = expression.slice(-1);
+            if ('+-*/'.includes(lastChar)) {
+              expression = expression.slice(0, -1) + val;
+            } else {
+              expression += val;
+            }
+          }
+          updateDisplay();
+        } else if (action === 'dot') {
+          const parts = expression.split(/[\+\-\*\/]/);
+          const currentPart = parts[parts.length - 1];
+          if (!currentPart.includes('.')) {
+            expression += currentPart === '' ? '0.' : '.';
+            updateDisplay();
+          }
+        } else if (action === 'percent') {
+          if (expression && !isNaN(expression.slice(-1))) {
+            expression += '%';
+            updateDisplay();
+          }
+        } else if (action === 'backspace') {
+          expression = expression.slice(0, -1);
+          updateDisplay();
+        }
+      });
+    });
+
+    // Keyboard support
+    window.addEventListener('keydown', (e) => {
+      // Don't intercept if typing in modal input
+      if (e.target.tagName === 'INPUT') return;
+
+      if (e.key >= '0' && e.key <= '9') {
+        const btn = document.querySelector(`.btn[data-action="num"][data-val="${e.key}"]`);
+        if (btn) btn.click();
+      } else if (['+', '-', '*', '/'].includes(e.key)) {
+        const btn = document.querySelector(`.btn[data-action="operator"][data-val="${e.key}"]`);
+        if (btn) btn.click();
+      } else if (e.key === '.' || e.key === ',') {
+        const btn = document.querySelector('.btn[data-action="dot"]');
+        if (btn) btn.click();
+      } else if (e.key === 'Enter' || e.key === '=') {
+        e.preventDefault();
+        onCalculatePress();
+      } else if (e.key === 'Backspace') {
+        const btn = document.querySelector('.btn[data-action="backspace"]');
+        if (btn) btn.click();
+      } else if (e.key === 'Escape') {
+        if (paymentModal.classList.contains('active')) {
+          btnClosePayment.click();
+        } else if (vipResultModal.classList.contains('active')) {
+          btnCloseVip.click();
+        } else {
+          resetCalculator();
+        }
+      }
+    });
+
+    // Format card number with auto spaces
+    const cardNumInput = document.getElementById('cardNum');
+    cardNumInput.addEventListener('input', (e) => {
+      let val = e.target.value.replace(/\D/g, '').substring(0, 16);
+      let formatted = val.match(/.{1,4}/g)?.join(' ') || val;
+      e.target.value = formatted;
+    });
+
+    // Format expiration date MM/YY
+    const cardExpInput = document.getElementById('cardExp');
+    cardExpInput.addEventListener('input', (e) => {
+      let val = e.target.value.replace(/\D/g, '').substring(0, 4);
+      if (val.length >= 3) {
+        val = val.substring(0, 2) + '/' + val.substring(2);
+      }
+      e.target.value = val;
+    });
+    // Register Service Worker for PWA (Offline & iOS Home Screen support)
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW reg fail:', err));
+      });
+    }
+  </script>
+</body>
+</html>
